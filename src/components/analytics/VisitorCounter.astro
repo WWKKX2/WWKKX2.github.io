@@ -1,0 +1,73 @@
+---
+import type { AnalyticsConfig } from "@/types/analyticsConfig";
+import { analyticsConfig } from "@/config";
+
+interface Props {
+	config?: NonNullable<AnalyticsConfig["visitorStats"]>;
+	showOnline?: boolean;
+}
+
+const { config = analyticsConfig.visitorStats, showOnline = false } = Astro.props as Props;
+const endpoint = (config?.endpoint || "").replace(/\/+$/, "");
+const site = config?.siteId || "default";
+---
+
+{
+	config?.enable && endpoint && (
+		<span
+			class="va-counter inline-flex items-center gap-1.5 text-xs text-50 tabular-nums"
+			data-va-counter
+			title="访问统计由本站自建服务记录"
+		>
+			<span>访客 <b class="font-semibold" data-va="uv">—</b></span>
+			<span aria-hidden="true">·</span>
+			<span>浏览 <b class="font-semibold" data-va="pv">—</b></span>
+			{showOnline && (
+				<>
+					<span aria-hidden="true">·</span>
+					<span>在线 <b class="font-semibold" data-va="online">—</b></span>
+				</>
+			)}
+		</span>
+	)
+}
+
+{
+	config?.enable && endpoint && (
+		<script is:inline data-swup-ignore-script define:vars={{ VA_STATS: { endpoint, site } }}>
+			;(() => {
+				const { endpoint, site } = VA_STATS
+				const root = document.querySelector('[data-va-counter]')
+				if (!root) return
+				const nodes = {
+					uv: root.querySelector('[data-va="uv"]'),
+					pv: root.querySelector('[data-va="pv"]'),
+					online: root.querySelector('[data-va="online"]'),
+				}
+				const fmt = (n) => Number(n || 0).toLocaleString('zh-CN')
+
+				const refresh = async () => {
+					try {
+						const url =
+							endpoint.replace(/\/+$/, '') +
+							'/api/public/stats?site=' +
+							encodeURIComponent(site)
+						const res = await fetch(url, { credentials: 'omit' })
+						if (!res.ok) return
+						const data = await res.json()
+						if (nodes.uv) nodes.uv.textContent = fmt(data.totalUv)
+						if (nodes.pv) nodes.pv.textContent = fmt(data.totalPv)
+						if (nodes.online) nodes.online.textContent = fmt(data.online)
+					} catch {
+						/* 服务不可用时保持占位符 */
+					}
+				}
+
+				refresh()
+				setInterval(() => {
+					if (!document.hidden) refresh()
+				}, 60_000)
+			})()
+		</script>
+	)
+}

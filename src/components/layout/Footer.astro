@@ -1,7 +1,8 @@
 ---
 import fs from "node:fs";
 import path from "node:path";
-import { profileConfig } from "@/config";
+import VisitorCounter from "@components/analytics/VisitorCounter.astro";
+import { analyticsConfig, profileConfig } from "@/config";
 import { url } from "@/utils/url-utils";
 
 const currentYear = new Date().getFullYear();
@@ -61,6 +62,15 @@ try {
 					href={url("sitemap-index.xml")}>Sitemap</a
 				>
 			</div>
+			{
+				analyticsConfig.visitorStats?.enable &&
+				analyticsConfig.visitorStats?.endpoint &&
+				analyticsConfig.visitorStats?.showCounter !== false && (
+					<div class="mx-0.5 my-2.5 flex justify-center">
+						<VisitorCounter config={analyticsConfig.visitorStats} />
+					</div>
+				)
+			}
 			<!--
 				注意：请勿随意修改或删除 "Powered by Astro & Firefly" 部分，这是对开源项目的尊重和支持。
 				需要增加底部内容时，直接编辑 src/config/FooterConfig.html 即可，不需要修改 Footer.astro。

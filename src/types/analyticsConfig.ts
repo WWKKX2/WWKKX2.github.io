@@ -23,4 +23,20 @@ export type AnalyticsConfig = {
 		hashMode?: boolean; // 单页面应用统计（Vue/React 等），默认 false
 		screenRecord?: boolean; // 开启网站录屏功能，默认 true
 	};
+	/**
+	 * 自建访客统计（visitor-analytics 服务）。
+	 * 记录访客 IP、访问路径、来源、设备、停留时长、滚动/复制/外链点击等操作，
+	 * 并在看板里按天统计访客数（UV）与浏览量（PV）。
+	 */
+	visitorStats?: {
+		enable?: boolean; // 总开关，默认 false
+		endpoint?: string; // 统计服务地址，如 "https://stats.example.com"（不要带结尾斜杠）
+		siteId?: string; // 站点标识，多站点共用一个服务时用来区分，默认 "default"
+		showCounter?: boolean; // 页脚是否展示访客数，默认 true
+		trackOutbound?: boolean; // 是否记录外链点击，默认 true
+		trackCopy?: boolean; // 是否记录复制操作，默认 true
+		trackScroll?: boolean; // 是否记录滚动深度，默认 true
+		respectDnt?: boolean; // 是否尊重 Do Not Track，默认 true
+		excludePaths?: string[]; // 不统计的路径前缀，如 ["/admin"]
+	};
 };

@@ -46,4 +46,25 @@ export const analyticsConfig: AnalyticsConfig = {
 		// 是否开启网站录屏功能
 		screenRecord: true,
 	},
+	// 自建访客统计（记录 IP / 访问操作 / 访客数）
+	visitorStats: {
+		// 填好 endpoint 并把 enable 改成 true 即可启用
+		enable: false,
+		// 统计服务地址，例如 "https://stats.example.com"，不要带结尾斜杠
+		endpoint: "",
+		// 站点标识，多个站点共用一个统计服务时用来区分
+		siteId: "virshow-blog",
+		// 页脚是否显示「访客 / 浏览」计数
+		showCounter: true,
+		// 是否记录外链点击
+		trackOutbound: true,
+		// 是否记录复制操作
+		trackCopy: true,
+		// 是否记录滚动深度（25/50/75/100）
+		trackScroll: true,
+		// 是否尊重浏览器的 Do Not Track
+		respectDnt: true,
+		// 不统计的路径前缀
+		excludePaths: [],
+	},
 };

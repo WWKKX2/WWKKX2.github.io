@@ -1,0 +1,310 @@
+---
+import type { AnalyticsConfig } from "@/types/analyticsConfig";
+
+interface Props {
+	config: NonNullable<AnalyticsConfig["visitorStats"]>;
+}
+
+const { config } = Astro.props;
+
+const cfg = {
+	endpoint: (config.endpoint || "").replace(/\/+$/, ""),
+	site: config.siteId || "default",
+	trackOutbound: config.trackOutbound !== false,
+	trackCopy: config.trackCopy !== false,
+	trackScroll: config.trackScroll !== false,
+	respectDnt: config.respectDnt !== false,
+	excludePaths: config.excludePaths || [],
+};
+---
+
+{
+	cfg.endpoint && (
+		<script is:inline data-swup-ignore-script define:vars={{ VA_CFG: cfg }}>
+			;(() => {
+				const cfg = VA_CFG || {}
+				if (!cfg.endpoint) return
+
+				// 尊重 Do Not Track：用户明确表示不想被跟踪时不发任何请求
+				if (
+					cfg.respectDnt &&
+					(navigator.doNotTrack === '1' ||
+						window.doNotTrack === '1' ||
+						navigator.msDoNotTrack === '1')
+				) {
+					return
+				}
+
+				const collectUrl = cfg.endpoint.replace(/\/+$/, '') + '/api/collect'
+				const site = cfg.site || 'default'
+				const excludePaths = cfg.excludePaths || []
+
+				const readStore = (store, key) => {
+					try {
+						return store.getItem(key)
+					} catch {
+						return null
+					}
+				}
+				const writeStore = (store, key, value) => {
+					try {
+						store.setItem(key, value)
+					} catch {
+						/* 隐身模式 / 禁用存储时静默降级 */
+					}
+				}
+
+				const uuid = () => {
+					try {
+						if (crypto && typeof crypto.randomUUID === 'function') {
+							return crypto.randomUUID().replace(/-/g, '').slice(0, 24)
+						}
+					} catch {
+						/* ignore */
+					}
+					return (
+						Math.random().toString(36).slice(2, 12) +
+						Date.now().toString(36).slice(-8)
+					)
+				}
+
+				// ---- 访客 ID（localStorage，一年有效）与 会话 ID（30 分钟无操作过期）----
+				let vid = readStore(localStorage, 'va_vid')
+				if (!vid) {
+					vid = uuid()
+					writeStore(localStorage, 'va_vid', vid)
+				}
+
+				let sid = ''
+				const SESSION_TTL = 30 * 60 * 1000
+				const rawSid = readStore(sessionStorage, 'va_sid')
+				if (rawSid) {
+					const [id, ts] = rawSid.split('|')
+					if (id && Date.now() - Number(ts) < SESSION_TTL) sid = id
+				}
+				if (!sid) sid = uuid()
+				const touchSession = () =>
+					writeStore(sessionStorage, 'va_sid', sid + '|' + Date.now())
+				touchSession()
+
+				const page = { path: '', start: 0, acc: 0, scroll: 0, milestones: {} }
+				let prevPath = ''
+				let firstLoad = true
+
+				const send = (payload) => {
+					payload.vid = vid
+					payload.sid = sid
+					payload.site = site
+					touchSession()
+					const body = JSON.stringify(payload)
+					try {
+						const blob = new Blob([body], { type: 'text/plain;charset=UTF-8' })
+						if (navigator.sendBeacon && navigator.sendBeacon(collectUrl, blob)) return
+					} catch {
+						/* fall through */
+					}
+					try {
+						fetch(collectUrl, {
+							method: 'POST',
+							body,
+							mode: 'cors',
+							credentials: 'omit',
+							keepalive: true,
+							headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+						}).catch(() => {})
+					} catch {
+						/* 统计失败不影响页面 */
+					}
+				}
+
+				const currentPath = () => location.pathname + location.search
+				const isExcluded = (p) => excludePaths.some((prefix) => p.startsWith(prefix))
+				const elapsed = () =>
+					page.acc + (page.start ? (Date.now() - page.start) / 1000 : 0)
+
+				// 离开页面 / 切页时回填停留时长与最大滚动深度
+				const flush = () => {
+					if (!page.path || isExcluded(page.path)) return
+					const duration = Math.round(elapsed())
+					const scroll = page.scroll
+					page.acc = Math.max(0, elapsed())
+					page.start = 0
+					if (duration < 1 && scroll < 1) return
+					send({
+						t: 'ev',
+						name: 'leave',
+						path: page.path,
+						duration: Math.max(duration, 1),
+						scroll,
+					})
+				}
+
+				const utmOf = () => {
+					const params = new URLSearchParams(location.search)
+					const pick = (key) => params.get(key) || ''
+					const utm = {
+						source: pick('utm_source'),
+						medium: pick('utm_medium'),
+						campaign: pick('utm_campaign'),
+					}
+					return utm.source || utm.medium || utm.campaign ? utm : null
+				}
+
+				const trackPageview = () => {
+					const path = currentPath()
+					if (path === prevPath) return
+					// 先结算上一页的停留，再决定新页面是否统计
+					if (page.path) flush()
+					if (isExcluded(path)) {
+						prevPath = path
+						return
+					}
+
+					// 站内跳转的 referrer 用自己的上一页地址，服务端会归类为 internal
+					const ref = firstLoad
+						? document.referrer
+						: prevPath
+							? location.origin + prevPath
+							: ''
+
+					page.path = path
+					page.start = Date.now()
+					page.acc = 0
+					page.scroll = 0
+					page.milestones = {}
+
+					send({
+						t: 'pv',
+						path,
+						title: document.title,
+						ref,
+						host: location.hostname,
+						screen: window.innerWidth + 'x' + window.innerHeight,
+						lang: navigator.language || '',
+						tz: (() => {
+							try {
+								return Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+							} catch {
+								return ''
+							}
+						})(),
+						utm: utmOf(),
+					})
+
+					prevPath = path
+					firstLoad = false
+				}
+
+				// ---- 滚动深度 ----
+				let ticking = false
+				const onScroll = () => {
+					if (ticking) return
+					ticking = true
+					requestAnimationFrame(() => {
+						ticking = false
+						if (!page.path || !page.start) return
+						const doc = document.documentElement
+						const total = Math.max(doc.scrollHeight - window.innerHeight, 1)
+						const pct = Math.min(
+							100,
+							Math.max(0, Math.round((window.scrollY / total) * 100)),
+						)
+						if (pct > page.scroll) page.scroll = pct
+						if (!cfg.trackScroll) return
+						for (const mark of [25, 50, 75, 100]) {
+							if (pct >= mark && !page.milestones[mark]) {
+								page.milestones[mark] = true
+								send({ t: 'ev', name: 'scroll', path: page.path, meta: { depth: mark } })
+							}
+						}
+					})
+				}
+
+				// ---- 复制 ----
+				const onCopy = () => {
+					if (!cfg.trackCopy || !page.path) return
+					let selected = ''
+					try {
+						selected = String(window.getSelection() || '').slice(0, 200)
+					} catch {
+						/* ignore */
+					}
+					if (!selected) return
+					send({
+						t: 'ev',
+						name: 'copy',
+						path: page.path,
+						meta: { length: selected.length },
+					})
+				}
+
+				// ---- 外链点击 ----
+				const onClick = (event) => {
+					if (!cfg.trackOutbound) return
+					const target = event.target
+					const link = target && target.closest ? target.closest('a[href]') : null
+					if (!link) return
+					const href = link.href || ''
+					if (!/^https?:/i.test(href)) return
+					let url
+					try {
+						url = new URL(href)
+					} catch {
+						return
+					}
+					if (url.host === location.host) return
+					send({
+						t: 'ev',
+						name: 'outbound',
+						path: page.path,
+						target: href.slice(0, 300),
+						meta: { text: (link.textContent || '').trim().slice(0, 40) },
+					})
+				}
+
+				// 暴露给主题里的自定义交互使用：window.__vaTrack('search', { q: 'xxx' })
+				window.__vaTrack = (name, meta) => {
+					if (!page.path || !name) return
+					send({ t: 'ev', name: String(name).slice(0, 48), path: page.path, meta })
+				}
+
+				document.addEventListener('visibilitychange', () => {
+					if (document.visibilityState === 'hidden') {
+						flush()
+					} else if (page.path && !page.start) {
+						page.start = Date.now()
+					}
+				})
+				window.addEventListener('pagehide', flush)
+				window.addEventListener('beforeunload', flush)
+				document.addEventListener('copy', onCopy)
+				document.addEventListener('click', onClick, true)
+
+				// ---- 首次加载 ----
+				trackPageview()
+				if (cfg.trackScroll) {
+					window.addEventListener('scroll', onScroll, { passive: true })
+				}
+
+				// ---- Swup 无刷新切页 ----
+				const bindSwup = () => {
+					const swup = window.swup
+					if (!swup || !swup.hooks || typeof swup.hooks.on !== 'function') return false
+					swup.hooks.on('visit:start', flush)
+					swup.hooks.on('page:view', trackPageview)
+					return true
+				}
+				if (!bindSwup()) {
+					let tries = 0
+					const timer = setInterval(() => {
+						tries += 1
+						if (bindSwup() || tries > 20) clearInterval(timer)
+					}, 250)
+				}
+				document.addEventListener('astro:page-load', () => {
+					if (!window.swup) trackPageview()
+				})
+			})()
+		</script>
+	)
+}
