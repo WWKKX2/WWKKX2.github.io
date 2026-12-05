@@ -1,13 +1,14 @@
 ---
-import type { AnalyticsConfig } from "@/types/analyticsConfig";
 import { analyticsConfig } from "@/config";
+import type { AnalyticsConfig } from "@/types/analyticsConfig";
 
 interface Props {
 	config?: NonNullable<AnalyticsConfig["visitorStats"]>;
 	showOnline?: boolean;
 }
 
-const { config = analyticsConfig.visitorStats, showOnline = false } = Astro.props as Props;
+const { config = analyticsConfig.visitorStats, showOnline = false } =
+	Astro.props as Props;
 const endpoint = (config?.endpoint || "").replace(/\/+$/, "");
 const site = config?.siteId || "default";
 ---
