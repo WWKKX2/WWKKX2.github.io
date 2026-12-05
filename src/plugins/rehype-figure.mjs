@@ -34,6 +34,15 @@ export default function rehypeFigure() {
 				imgProps.referrerpolicy = "no-referrer";
 			}
 
+			// 正文配图都在首屏之外，默认懒加载 + 异步解码，
+			// 避免大图（比如几 MB 的 GIF）跟首屏壁纸、封面抢带宽
+			if (!imgProps.loading) {
+				imgProps.loading = "lazy";
+			}
+			if (!imgProps.decoding) {
+				imgProps.decoding = "async";
+			}
+
 			// 获取 alt 属性
 			const alt = imgProps.alt;
 
