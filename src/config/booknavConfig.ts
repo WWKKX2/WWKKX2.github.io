@@ -25,6 +25,36 @@ export const booknavPageConfig: BooknavPageConfig = {
 // 每个数组项是一个分类组，分类组内的 items 是该分类下的书签
 export const booknavConfig: BooknavGroup[] = [
 	{
+		id: "works",
+		name: "我的作品",
+		icon: "material-symbols:deployed-code-outline",
+		desc: "自己做的、已经挂在 GitHub Pages 上的小东西",
+		weight: 110,
+		items: [
+			{
+				title: "成绩报告工具",
+				url: "https://wwkkx2.github.io/Grade-Report-Tool/",
+				desc: "高中六科成绩记录、雷达图与院校层次参考",
+				icon: "material-symbols:monitoring",
+				weight: 10,
+			},
+			{
+				title: "Lash Todo",
+				url: "https://wwkkx2.github.io/Lash-todo/",
+				desc: "用可缩放时间地图代替列表的 todo",
+				icon: "material-symbols:timeline",
+				weight: 9,
+			},
+			{
+				title: "Virshow 博客",
+				url: "https://wwkkx2.github.io/",
+				desc: "就是本站，记录折腾与读书笔记",
+				icon: "material-symbols:home",
+				weight: 8,
+			},
+		],
+	},
+	{
 		id: "dev",
 		name: "开发",
 		icon: "material-symbols:code-rounded",

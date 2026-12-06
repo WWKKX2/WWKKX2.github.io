@@ -75,25 +75,19 @@ pnpm new-dynamic   # 新建动态
 
 ## 部署
 
-产物是纯静态文件（`dist/`），可放任意静态托管。本仓库验证过的路径：
-
-**EdgeOne Pages（直接上传）**
-
-1. 控制台创建项目 → 选「直接上传」
-2. 把 `dist/` 打成 zip（`index.html` 必须在压缩包根层，不能多套一层 `dist/`）
-3. 上传后点「新建部署」覆盖
-
-注意：加速区域含中国大陆时，分配的免费域名 `*.edgeone.cool` 只是**带签名的临时预览地址**（默认 3 小时有效），对外长期访问需绑定已备案的自定义域名。
-
-**Cloudflare Pages**
-
-```bash
-npx wrangler pages deploy dist --project-name <项目名>
-```
+产物是纯静态文件（`dist/`），可放任意静态托管。本站实际使用的路径：
 
 **GitHub Pages**
 
-`.github/workflows/deploy.yml` 仅保留手动触发（Actions → Run workflow）。使用「项目站点」（`https://<用户名>.github.io/<仓库名>/`）前，需要把 `site_url` 改成该地址并在 `astro.config.mjs` 配置 `base`；使用「用户站点」则部署在根路径，无需 `base`。
+源码在 `Lash-Blog` 仓库，产物发布到用户站点仓库 `WWKKX2.github.io`，地址即 `https://wwkkx2.github.io/`（根路径，无需 `base`）。
+
+`.github/workflows/deploy.yml` 为手动触发（Actions → Deploy to GitHub Pages → Run workflow），流程：pnpm 安装 → 构建 → 补 `.nojekyll` → 上传 artifact → `deploy-pages`。仓库 Settings → Pages 的 Source 需选 **GitHub Actions**。
+
+若要改用「项目站点」（`https://<用户名>.github.io/<仓库名>/`），需要把 `site_url` 改成该地址并在 `astro.config.mjs` 配置 `base`。
+
+**其他静态托管**
+
+Vercel / Netlify / Cloudflare Pages 等直接指向 `dist/` 即可，构建命令 `pnpm build`，安装命令 `pnpm install`。
 
 ## 目录结构
 

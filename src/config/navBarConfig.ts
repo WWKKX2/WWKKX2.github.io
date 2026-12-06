@@ -113,6 +113,18 @@ const getDynamicNavBarConfig = (): NavBarConfig => {
 				icon: "fa7-brands:bilibili",
 			},
 			{
+				name: "成绩报告工具",
+				url: "https://wwkkx2.github.io/Grade-Report-Tool/",
+				external: true,
+				icon: "material-symbols:monitoring",
+			},
+			{
+				name: "Lash Todo",
+				url: "https://wwkkx2.github.io/Lash-todo/",
+				external: true,
+				icon: "material-symbols:timeline",
+			},
+			{
 				name: "Firefly文档",
 				url: "https://docs-firefly.cuteleaf.cn",
 				external: true,
